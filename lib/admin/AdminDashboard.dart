@@ -17,9 +17,12 @@ class AdminDashboard extends StatelessWidget {
             onPressed: () {
               // Navigate back to LoginPage (replace current stack)
               Navigator.pushNamedAndRemoveUntil(
-                  context, '/login', (route) => false);
+                context,
+                '/login',
+                (route) => false,
+              );
             },
-          )
+          ),
         ],
       ),
       body: Padding(
@@ -38,10 +41,7 @@ class AdminDashboard extends StatelessWidget {
             const SizedBox(height: 10),
             const Text(
               "Manage everything from one place.",
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.black54,
-              ),
+              style: TextStyle(fontSize: 18, color: Colors.black54),
             ),
             const SizedBox(height: 40),
             Expanded(
@@ -72,7 +72,8 @@ class AdminDashboard extends StatelessWidget {
                       icon: Icons.bar_chart_outlined,
                       color: Colors.orange,
                       onTap: () {
-                        Navigator.pushNamed(context, "/reports");
+                        // FIXED ROUTE
+                        Navigator.pushNamed(context, "/adminReports");
                       },
                     ),
                   ],
@@ -100,12 +101,12 @@ class AdminDashboard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
               color: Colors.black12,
               blurRadius: 12,
-              offset: const Offset(0, 4),
-            )
+              offset: Offset(0, 4),
+            ),
           ],
         ),
         padding: const EdgeInsets.all(20),
@@ -122,7 +123,7 @@ class AdminDashboard extends StatelessWidget {
                 fontWeight: FontWeight.bold,
                 color: Colors.black87,
               ),
-            )
+            ),
           ],
         ),
       ),

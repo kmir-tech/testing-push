@@ -3,6 +3,7 @@ import 'package:event_hall/FeedbackPage.dart';
 
 class PaymentPage extends StatefulWidget {
   final String packagename;
+  final int packageId; // <-- Add packageId here
   final int pax;
   final double price;
   final String name;
@@ -17,6 +18,7 @@ class PaymentPage extends StatefulWidget {
 
   PaymentPage({
     required this.packagename,
+    required this.packageId, // <-- required parameter
     required this.pax,
     required this.price,
     required this.name,
@@ -157,7 +159,7 @@ class _PaymentPageState extends State<PaymentPage> {
             ),
             SizedBox(height: 10),
             Image.asset(
-              'assets/ewallet_qr.jpg', // Add your QR code image here
+              'assets/ewallet_qr.jpg',
               width: 150,
               height: 150,
             ),
@@ -274,11 +276,13 @@ class _PaymentPageState extends State<PaymentPage> {
             Center(
               child: ElevatedButton(
                 onPressed: () {
-                  // Add payment validation here if needed
+                  // Pass packageId to FeedbackPage
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => FeedbackPage(),
+                      builder: (context) => FeedbackPage(
+                        packageId: widget.packageId, // <-- required argument
+                      ),
                     ),
                   );
                 },

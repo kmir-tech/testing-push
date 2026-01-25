@@ -11,7 +11,10 @@ class ManageUsersPage extends StatefulWidget {
 class _ManageUsersPageState extends State<ManageUsersPage> {
   final DatabaseService db = DatabaseService();
   List<Map<String, dynamic>> users = [];
+  List<Map<String, dynamic>> filteredUsers = [];
   bool isLoading = true;
+
+  TextEditingController searchController = TextEditingController();
 
   @override
   void initState() {
@@ -23,7 +26,6 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     setState(() => isLoading = true);
     final result = await db.getUsersWithBookings();
 
-    // Only normal users, hide admin
     final uniqueUsers = <int, Map<String, dynamic>>{};
     for (var row in result) {
       if (row['role'] != 'admin') {
@@ -31,13 +33,27 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           'userid': row['userid'],
           'email': row['email'],
           'role': row['role'],
+          'name': row['name'] ?? "", // from bookings
         };
       }
     }
 
     setState(() {
       users = uniqueUsers.values.toList();
+      filteredUsers = users; // Initial list
       isLoading = false;
+    });
+  }
+
+  void searchUsers(String query) {
+    query = query.toLowerCase();
+
+    setState(() {
+      filteredUsers = users.where((user) {
+        final email = user['email'].toString().toLowerCase();
+        final name = user['name'].toString().toLowerCase();
+        return email.contains(query) || name.contains(query);
+      }).toList();
     });
   }
 
@@ -56,9 +72,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: const Text("Delete"),
           ),
         ],
@@ -87,8 +101,26 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 🔍 SEARCH BAR
+              TextField(
+                controller: searchController,
+                onChanged: searchUsers,
+                decoration: InputDecoration(
+                  hintText: "Search by email or name...",
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.all(16),
@@ -105,7 +137,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                   ),
                   child: isLoading
                       ? const Center(child: CircularProgressIndicator())
-                      : users.isEmpty
+                      : filteredUsers.isEmpty
                           ? const Center(
                               child: Text(
                                 "No users found.",
@@ -113,30 +145,35 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                               ),
                             )
                           : ListView.separated(
-                              itemCount: users.length,
-                              separatorBuilder: (c, i) =>
+                              itemCount: filteredUsers.length,
+                              separatorBuilder: (_, __) =>
                                   const Divider(height: 1),
                               itemBuilder: (context, index) {
-                                final user = users[index];
+                                final user = filteredUsers[index];
                                 return ListTile(
                                   leading: CircleAvatar(
                                     backgroundColor: Colors.blue,
                                     child: Text(
                                       user['email'][0].toUpperCase(),
-                                      style:
-                                          const TextStyle(color: Colors.white),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                   title: Text(
                                     user['email'],
                                     style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w500),
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                   subtitle: Text(
-                                    "Role: ${user['role']}",
-                                    style:
-                                        const TextStyle(color: Colors.black54),
+                                    user['name'] == ""
+                                        ? "No bookings yet"
+                                        : "Name: ${user['name']}",
+                                    style: const TextStyle(
+                                      color: Colors.black54,
+                                    ),
                                   ),
                                   trailing: IconButton(
                                     icon: const Icon(Icons.delete_outline),

@@ -1,89 +1,178 @@
 import 'package:flutter/material.dart';
-import 'HomePage.dart'; // Import the HomePage
+import 'package:google_fonts/google_fonts.dart';
+import 'package:event_hall/services/DatabaseService.dart';
+import 'HomePage.dart';
+import 'theme/app_theme.dart';
+import 'widgets/app_widgets.dart';
 
 class FeedbackPage extends StatefulWidget {
+  final int packageId;
+
+  const FeedbackPage({super.key, required this.packageId});
+
   @override
   _FeedbackPageState createState() => _FeedbackPageState();
 }
 
 class _FeedbackPageState extends State<FeedbackPage> {
-  double rating = 3;
-  final List<Map<String, dynamic>> reviews = [];
-  TextEditingController reviewController = TextEditingController();
+  final DatabaseService _dbService = DatabaseService();
+  final TextEditingController reviewController = TextEditingController();
+  double rating = 0.0;
+  List<Map<String, dynamic>> reviews = [];
+  bool isLoading = true;
 
-  void addReview(String reviewText, double rating) {
-    if (reviewText.isNotEmpty) {
-      setState(() {
-        reviews.add({
-          'text': reviewText,
-          'rating': rating,
-          'date': DateTime.now(),
-          'user': 'User ${reviews.length + 1}', // Placeholder username
-        });
-      });
-    }
+  @override
+  void initState() {
+    super.initState();
+    loadReviews();
+  }
+
+  void loadReviews() async {
+    final reviewData = await _dbService.getPackageReviews(widget.packageId);
+    setState(() {
+      reviews = reviewData
+          .map(
+            (r) => {
+              'user': r['username'],
+              'text': r['comment'],
+              'rating': r['rating'] as double,
+              'date': DateTime.parse(r['date']),
+            },
+          )
+          .toList();
+      isLoading = false;
+    });
   }
 
   double get averageRating {
     if (reviews.isEmpty) return 0;
-    return reviews.map((r) => r['rating']).reduce((a, b) => a + b) / reviews.length;
+    return reviews.map((r) => r['rating'] as double).reduce((a, b) => a + b) /
+        reviews.length;
   }
 
   void openReviewBottomSheet(BuildContext context) {
+    double newRating = 0;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (BuildContext context) {
-        double newRating = rating;
-        return Padding(
-          padding: EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Write a Review',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              SizedBox(height: 16),
-              TextField(
-                controller: reviewController,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  hintText: 'Share your experience...',
-                  border: OutlineInputBorder(),
-                ),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                top: 16,
+                left: 24,
+                right: 24,
               ),
-              SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (index) {
-                  return IconButton(
-                    icon: Icon(
-                      index < newRating ? Icons.star : Icons.star_border,
-                      color: Colors.amber,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Handle bar
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    onPressed: () {
-                      setState(() {
-                        newRating = index + 1.0;
-                      });
-                    },
-                  );
-                }),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Share Your Experience',
+                    style: GoogleFonts.poppins(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'How was your event?',
+                    style: GoogleFonts.poppins(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Star Rating
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (index) {
+                      return GestureDetector(
+                        onTap: () {
+                          setSheetState(() {
+                            newRating = index + 1.0;
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Icon(
+                            index < newRating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: Colors.amber,
+                            size: 40,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Review Text
+                  TextField(
+                    controller: reviewController,
+                    maxLines: 4,
+                    style: GoogleFonts.poppins(),
+                    decoration: InputDecoration(
+                      hintText: 'Tell us about your experience...',
+                      hintStyle: GoogleFonts.poppins(
+                        color: AppColors.textHint,
+                      ),
+                      filled: true,
+                      fillColor: AppColors.surfaceVariant,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Submit Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: AppButton(
+                      text: 'Submit Review',
+                      icon: Icons.send,
+                      onPressed: newRating == 0
+                          ? null
+                          : () async {
+                              final reviewText = reviewController.text;
+                              await _dbService.addReview(
+                                packageId: widget.packageId,
+                                username: 'User ${reviews.length + 1}',
+                                rating: newRating,
+                                comment: reviewText,
+                              );
+                              reviewController.clear();
+                              Navigator.pop(context);
+                              loadReviews();
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
               ),
-              ElevatedButton(
-                onPressed: () {
-                  addReview(reviewController.text, newRating);
-                  reviewController.clear();
-                  Navigator.pop(context);
-                },
-                child: Text('Submit Review'),
-              ),
-              SizedBox(height: 20),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -92,171 +181,262 @@ class _FeedbackPageState extends State<FeedbackPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color.fromARGB(255, 136, 98, 223),
-        title: Text('Rate & Review', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
+        title: const Text('Rate & Review'),
+        elevation: 0,
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Average Rating Display
-              Center(
-                child: Column(
-                  children: [
-                    Text(
-                      'Average Rating',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: const Color.fromARGB(255, 88, 0, 143),
-                      ),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Success Card
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withOpacity(0.3),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(5, (index) {
-                        return Icon(
-                          index < averageRating ? Icons.star : Icons.star_border,
-                          color: const Color.fromARGB(255, 71, 0, 203),
-                          size: 28,
-                        );
-                      }),
-                    ),
-                    Text(
-                      '${averageRating.toStringAsFixed(1)} / 5.0 (${reviews.length} reviews)',
-                      style: TextStyle(fontSize: 18, color: const Color.fromARGB(179, 107, 54, 214)),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 20),
-
-              // Write Review Button
-              Center(
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color.fromARGB(255, 168, 54, 255),
-                    shape: StadiumBorder(),
-                    padding: EdgeInsets.symmetric(vertical: 12.0, horizontal: 32.0),
-                  ),
-                  onPressed: () => openReviewBottomSheet(context),
-                  child: Text(
-                    'Write a Review',
-                    style: TextStyle(fontSize: 16, color: Colors.white),
-                  ),
-                ),
-              ),
-              SizedBox(height: 20),
-
-              // Customer Reviews
-              Text(
-                'Customer Reviews',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: const Color.fromARGB(255, 95, 0, 139),
-                ),
-              ),
-              SizedBox(height: 10),
-              reviews.isNotEmpty
-                  ? ListView.builder(
-                      physics: NeverScrollableScrollPhysics(),
-                      shrinkWrap: true,
-                      itemCount: reviews.length,
-                      itemBuilder: (context, index) {
-                        var review = reviews[index];
-                        return Container(
-                          padding: EdgeInsets.all(12),
-                          margin: EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                            color: Colors.white.withOpacity(0.2),
+                            shape: BoxShape.circle,
                           ),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: Colors.brown[300],
-                              child: Text(review['user'][0], style: TextStyle(color: Colors.white)),
+                          child: const Icon(
+                            Icons.check_circle,
+                            size: 48,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Booking Confirmed!',
+                          style: GoogleFonts.poppins(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Thank you for your booking. We look forward to hosting your event!',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 14,
+                            color: Colors.white.withOpacity(0.9),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Average Rating
+                  Center(
+                    child: Column(
+                      children: [
+                        Text(
+                          'Package Rating',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              averageRating.toStringAsFixed(1),
+                              style: GoogleFonts.poppins(
+                                fontSize: 48,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
-                            title: Text(review['user']),
-                            subtitle: Column(
+                            const SizedBox(width: 8),
+                            Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  children: List.generate(5, (starIndex) {
+                                  children: List.generate(5, (index) {
                                     return Icon(
-                                      starIndex < review['rating'] ? Icons.star : Icons.star_border,
+                                      index < averageRating
+                                          ? Icons.star_rounded
+                                          : Icons.star_outline_rounded,
                                       color: Colors.amber,
-                                      size: 16,
+                                      size: 20,
                                     );
                                   }),
                                 ),
-                                SizedBox(height: 5),
                                 Text(
-                                  review['text'],
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  '${review['date'].toLocal()}'.split(' ')[0],
-                                  style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                                ),
-                                SizedBox(height: 5),
-                                GestureDetector(
-                                  child: Text(
-                                    "Read More",
-                                    style: TextStyle(
-                                      color: Colors.blueAccent,
-                                      fontSize: 12,
-                                    ),
+                                  '${reviews.length} reviews',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
                                   ),
-                                  onTap: () {
-                                    // Show full review in a dialog
-                                    showDialog(
-                                      context: context,
-                                      builder: (_) => AlertDialog(
-                                        title: Text(review['user']),
-                                        content: Text(review['text']),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(context),
-                                            child: Text('Close'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
                                 ),
                               ],
                             ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Write Review Button
+                  Center(
+                    child: AppButton(
+                      text: 'Write a Review',
+                      icon: Icons.edit,
+                      isOutlined: true,
+                      onPressed: () => openReviewBottomSheet(context),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Reviews Section
+                  if (reviews.isNotEmpty) ...[
+                    SectionHeader(
+                      title: 'Recent Reviews',
+                      icon: Icons.rate_review_outlined,
+                    ),
+                    ...reviews.map((review) {
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.shadow,
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor:
+                                      AppColors.primary.withOpacity(0.1),
+                                  radius: 20,
+                                  child: Text(
+                                    review['user'][0].toUpperCase(),
+                                    style: GoogleFonts.poppins(
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        review['user'],
+                                        style: GoogleFonts.poppins(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Row(
+                                        children: List.generate(5, (starIndex) {
+                                          return Icon(
+                                            starIndex < review['rating']
+                                                ? Icons.star_rounded
+                                                : Icons.star_outline_rounded,
+                                            color: Colors.amber,
+                                            size: 14,
+                                          );
+                                        }),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '${review['date'].toLocal()}'.split(' ')[0],
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (review['text'].toString().isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                review['text'],
+                                style: GoogleFonts.poppins(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }),
+                  ] else
+                    Center(
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.rate_review_outlined,
+                            size: 48,
+                            color: AppColors.textHint,
                           ),
-                        );
-                      },
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 8.0),
-                      child: Text(
-                        'No reviews yet. Be the first to review!',
-                        style: TextStyle(color: Colors.grey[600]),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No reviews yet',
+                            style: GoogleFonts.poppins(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          Text(
+                            'Be the first to review!',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              color: AppColors.textHint,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-            ],
-          ),
-        ),
-      ),
-      // Button to navigate to HomePage
-      floatingActionButton: FloatingActionButton(
+                ],
+              ),
+            ),
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          Navigator.push(
+          Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute(builder: (context) => HomePage()), // Navigate to HomePage
+            MaterialPageRoute(builder: (context) => HomePage()),
+            (route) => false,
           );
         },
-        child: Icon(Icons.home),
-        backgroundColor: Colors.purple[600],
+        icon: const Icon(Icons.home),
+        label: Text('Home', style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
       ),
     );
   }

@@ -5,6 +5,9 @@ import 'package:event_hall/HomePage.dart';
 import 'services/DatabaseService.dart';
 import 'admin/AdminDashboard.dart';
 import 'admin/ManageUsersPage.dart';
+import 'admin/ManagePackagePage.dart';
+import 'admin/AdminReportsPage.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,18 +22,18 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        scaffoldBackgroundColor: const Color.fromARGB(255, 208, 172, 255),
-      ),
+      title: 'Hall.CO',
+      theme: AppTheme.lightTheme,
       initialRoute: '/',
       routes: {
         '/': (context) => LoginPage(),
-        '/home': (context) => HomePage(), // Define your HomePage widget
-        '/signup': (context) =>
-            SignupPage(), // Define your SignUpPage widget if needed
+        '/home': (context) => HomePage(),
+        '/signup': (context) => SignupPage(),
         '/login': (context) => const LoginPage(),
         '/adminDashboard': (context) => const AdminDashboard(),
         '/manage_users': (context) => const ManageUsersPage(),
+        '/manage_packages': (context) => ManagePackagePage(),
+        '/adminReports': (context) => AdminReportsPage(),
       },
     );
   }
