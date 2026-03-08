@@ -14,6 +14,7 @@ class SignupPage extends StatefulWidget {
 }
 
 class _SignupPageState extends State<SignupPage> {
+  final username = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
   final confirmPassword = TextEditingController();
@@ -121,6 +122,24 @@ class _SignupPageState extends State<SignupPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // Username Field
+                          AppTextField(
+                            controller: username,
+                            labelText: 'Username',
+                            hintText: 'Enter your username',
+                            prefixIcon: Icons.person_outline,
+                            validator: (value) {
+                              if (value!.isEmpty) {
+                                return 'Please enter a username';
+                              }
+                              if (value.length < 3) {
+                                return 'Username must be at least 3 characters';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+
                           // Email Field
                           AppTextField(
                             controller: email,
@@ -219,6 +238,7 @@ class _SignupPageState extends State<SignupPage> {
                                 final db = DatabaseHelper();
                                 await db.signup(
                                   Users(
+                                    username: username.text,
                                     email: email.text,
                                     usrpassword: password.text,
                                   ),

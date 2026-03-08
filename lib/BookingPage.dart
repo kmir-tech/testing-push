@@ -332,6 +332,43 @@ class _BookingPageState extends State<BookingPage> {
                     isSubmitting = true;
                   });
 
+                  final dbService = DatabaseService();
+                  
+                  // NFR3: Check for double booking
+                  final isBooked = await dbService.isDateTimeBooked(
+                    eventDate: dateController.text,
+                    eventTime: timeController.text,
+                  );
+
+                  if (isBooked) {
+                    setState(() {
+                      isSubmitting = false;
+                    });
+                    if (!mounted) return;
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Row(
+                          children: [
+                            Icon(Icons.warning_amber_rounded, color: AppColors.error),
+                            const SizedBox(width: 8),
+                            const Text('Slot Unavailable'),
+                          ],
+                        ),
+                        content: const Text(
+                          'This date and time is already booked. Please select a different slot.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('OK'),
+                          ),
+                        ],
+                      ),
+                    );
+                    return;
+                  }
+
                   DateTime now = DateTime.now();
                   bookingDateController.text =
                       "${now.year}-${now.month}-${now.day}";
@@ -352,7 +389,6 @@ class _BookingPageState extends State<BookingPage> {
                     totalprice: packagePrice * int.parse(paxController.text),
                   );
 
-                  final dbService = DatabaseService();
                   await dbService.createBooking(booking);
 
                   setState(() {

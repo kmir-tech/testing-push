@@ -13,6 +13,7 @@ class DatabaseService {
   final String usersTable = """
   CREATE TABLE users (
     userid INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT,
     email TEXT UNIQUE NOT NULL,
     usrpassword TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user'
@@ -69,7 +70,7 @@ class DatabaseService {
 
     return openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         await db.execute(usersTable);
         await db.execute(bookingsTable);
@@ -95,6 +96,13 @@ class DatabaseService {
         }
         if (oldVersion < 5) {
           await db.execute(reviewsTable);
+        }
+        if (oldVersion < 6) {
+          try {
+            await db.execute("ALTER TABLE users ADD COLUMN username TEXT");
+          } catch (e) {
+            print("Username column may already exist: $e");
+          }
         }
       },
     );
@@ -209,6 +217,27 @@ class DatabaseService {
   }
 
   // =========================
+  // NFR3: DOUBLE BOOKING PREVENTION
+  // =========================
+  Future<bool> isDateTimeBooked({
+    required String eventDate,
+    required String eventTime,
+    int? excludeBookingId,
+  }) async {
+    final db = await _initDB();
+    final result = await db.query(
+      'bookings',
+      where: excludeBookingId != null 
+          ? 'eventdate = ? AND eventtime = ? AND bookingid != ?'
+          : 'eventdate = ? AND eventtime = ?',
+      whereArgs: excludeBookingId != null 
+          ? [eventDate, eventTime, excludeBookingId]
+          : [eventDate, eventTime],
+    );
+    return result.isNotEmpty;
+  }
+
+  // =========================
   // USERS + BOOKINGS JOIN
   // =========================
   Future<List<Map<String, dynamic>>> getUsersWithBookings() async {
@@ -217,6 +246,7 @@ class DatabaseService {
       final List<Map<String, dynamic>> result = await db.rawQuery('''
         SELECT 
           users.userid AS userid,
+          users.username AS username,
           users.email AS email,
           users.role AS role,
           bookings.bookingid AS bookingid,
